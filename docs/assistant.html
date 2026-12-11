@@ -209,7 +209,7 @@ function renderBot(el, text, cites) {
   } else {
     el.textContent = text;
   }
-  if (cites && cites.length) {
+  if (cites && cites.rows && cites.rows.length) {
     const box = document.createElement('div');
     box.className = 'cite';
     const label = document.createElement('span');
