@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="제조현장 기술지원 Copilot — 브라우저 안에서 도는 로컬 AI 어시스턴트 (WebLLM)">
+  <title>AI 어시스턴트 | 제조 Copilot</title>
+  <link rel="stylesheet" href="./static/copilot.css">
+  <style>
+    /* ── 어시스턴트 전용 스타일 (copilot.css 팔레트 재사용) ── */
+    .asst-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding:24px 0;align-items:start}
+    .asst-main{border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;flex-direction:column;height:calc(100dvh - 220px);min-height:480px}
+    .asst-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+    .asst-head h2{font-size:15px;margin:0}
+    .asst-head .asst-state{font-size:11px;color:var(--muted)}
+    .asst-log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px;background:var(--soft)}
+    .asst-msg{max-width:88%;padding:11px 15px;border-radius:10px;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+    .asst-msg.user{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:3px}
+    .asst-msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:3px}
+    .asst-msg.bot.thinking details{margin:0 0 8px;font-size:11px;color:var(--muted)}
+    .asst-msg.bot.thinking summary{cursor:pointer;user-select:none}
+    .asst-msg.bot.thinking pre{white-space:pre-wrap;font-size:11px;line-height:1.7;color:var(--muted);margin:6px 0}
+    .asst-msg.bot .cite{display:block;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted)}
+    .asst-msg.bot .cite a{color:var(--blue)}
+    .asst-form{display:flex;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+    .asst-form input{flex:1;height:44px;border:1px solid #b9c6d8;border-radius:6px;padding:0 14px;font:inherit;font-size:13px;min-width:0}
+    .asst-form input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px #145cca15}
+    .asst-form button{min-width:88px}
+    .asst-side{display:grid;gap:14px}
+    .asst-side .source-band{margin:0}
+    .asst-progress{padding:10px 18px;border-bottom:1px solid var(--line);display:none}
+    .asst-progress .bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
+    .asst-progress .fill{height:100%;width:0%;background:var(--blue);transition:width .3s}
+    .asst-progress p{font-size:11px;color:var(--muted);margin:7px 0 0;overflow-wrap:anywhere}
+    .asst-gate{padding:26px 22px;display:grid;gap:14px}
+    .asst-gate label{font-size:12px;color:var(--muted);display:grid;gap:7px}
+    .asst-gate select{min-width:0}
+    .asst-gate .note{font-size:11px;color:var(--muted);line-height:1.8;margin:0}
+    .asst-gate .warn{background:#fff8e6;border:1px solid #f0d98c;border-radius:6px;padding:10px 12px;font-size:11px;line-height:1.7;color:#7a5c00}
+    .asst-err{background:#fff4f3;color:#a32c31;border-radius:6px;padding:10px 12px;font-size:11px;line-height:1.7;display:none;overflow-wrap:anywhere}
+    .asst-quick{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 12px}
+    .asst-quick button{font-size:11px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 12px;color:var(--muted)}
+    .asst-quick button:hover{border-color:var(--blue);color:var(--blue)}
+    @media(max-width:1000px){.asst-layout{grid-template-columns:1fr}.asst-main{height:calc(100dvh - 320px)}}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">MFG</span><span>제조 Copilot</span><span>기술문서 인텔리전스</span></a>
+    <nav class="header-actions" aria-label="주요 메뉴">
+      <span class="public-badge"><span class="dot"></span>공개 조회</span>
+      <a href="./search.html">기술문서 검색</a>
+      <a href="./datasets.html">데이터셋 목록</a>
+      <a href="./demo.html">시연 질문</a>
+      <a href="./assistant.html">AI 어시스턴트</a>
+    </nav>
+  </header>
+  <main id="main">
+
+<section class="heading-band">
+  <div>
+    <p class="eyebrow">LOCAL AI ASSISTANT</p>
+    <h1>AI 어시스턴트</h1>
+    <p class="subtitle">브라우저 안에서 직접 실행되는 로컬 AI — 서버 전송 없음 · API 키 없음 · 비용 없음</p>
+  </div>
+</section>
+
+<div class="asst-layout">
+  <div class="asst-main">
+    <div class="asst-head">
+      <h2 id="asstTitle">어시스턴트</h2>
+      <span class="asst-state" id="asstState">초기화 중…</span>
+    </div>
+    <div class="asst-progress" id="asstProgress">
+      <div class="bar"><div class="fill" id="asstFill"></div></div>
+      <p id="asstProgressText"></p>
+    </div>
+
+    <div class="asst-gate" id="asstGate">
+      <p class="note">모델을 선택해 로드하면 이 브라우저 안에서 AI가 실행됩니다. 첫 로딩 시 모델 파일을 내려받아 브라우저 캐시에 저장하며, 이후에는 오프라인에서도 즉시 실행됩니다. 입력한 질문과 답변은 이 기기를 벗어나지 않습니다.</p>
+      <label>모델 선택
+        <select id="asstModel">
+          <option value="Qwen3-0.6B-q4f16_1-MLC">Qwen3 0.6B — 동작 확인용 (약 0.5GB · 빠름)</option>
+          <option value="Qwen3-4B-q4f16_1-MLC" selected>Qwen3 4B — 권장 (약 2GB · 한국어 균형)</option>
+          <option value="Qwen3-8B-q4f16_1-MLC">Qwen3 8B — 고품질 (약 4GB · 느림)</option>
+        </select>
+      </label>
+      <p class="warn" id="asstWarn">⚠️ 첫 로딩은 HuggingFace CDN에서 모델을 내려받습니다. 회사 네트워크에서 차단되면 실패할 수 있습니다 — 집 네트워크에서 1회 로드하면 이후 캐시로 실행됩니다.</p>
+      <div class="asst-err" id="asstErr"></div>
+      <div><button class="primary" id="asstLoad">모델 로드</button></div>
+    </div>
+
+    <div class="asst-log" id="asstLog" hidden></div>
+    <div class="asst-quick" id="asstQuick" hidden>
+      <button data-q="OHT 화재 예측에 쓸 수 있는 데이터 구성을 일반적으로 어떻게 설계하는지 설명해줘">OHT 화재 데이터 구성?</button>
+      <button data-q="설비 이상 탐지 모델의 라벨링 검수 기준을 세울 때 일반적인 원칙을 알려줘">라벨링 검수 원칙?</button>
+      <button data-q="제조 현장에서 센서 데이터 품질을 확보하는 방법을 요약해줘">센서 데이터 품질?</button>
+    </div>
+    <form class="asst-form" id="asstForm" hidden>
+      <input id="asstInput" placeholder="질문을 입력하세요… (검색은 기술문서 검색 페이지를 이용하세요)" autocomplete="off">
+      <button class="primary" id="asstSend" type="submit">전송</button>
+    </form>
+  </div>
+
+  <aside class="asst-side">
+    <div class="source-band">
+      <strong>이 기능의 동작 방식</strong>
+      <p>WebLLM(MLC) 엔진이 방문자 브라우저의 WebGPU로 모델을 실행합니다. 질문·답변·모델 가중치가 서버로 전송되지 않으며, 검색 API도 사용하지 않습니다. 모델 파일은 브라우저 캐시에만 저장됩니다.</p>
+    </div>
+    <div class="source-band">
+      <strong>기술문서 검색과의 역할 구분</strong>
+      <p>이 어시스턴트는 일반 지식 기반 설명을 제공합니다. AI Hub 기술문서의 <em>근거 발췌</em>가 필요하면 <a href="./search.html">기술문서 검색</a>을 사용하세요. 어시스턴트 답변은 문서 근거가 아니며, 현장 진단이나 설비 상태 판단이 아닙니다 (diagnosis_supported=false).</p>
+    </div>
+    <div class="source-band">
+      <strong>품질 한계</strong>
+      <p>로컬 소형 모델(0.6B~8B)은 요약·설명·분류에 적합하며, 정밀한 한국어 장문 생성이나 최신 정보는 클라우드 대형 모델보다 약합니다. 중요한 판단은 원문 문서와 별도 검토로 확인하세요.</p>
+    </div>
+  </aside>
+</div>
+
+  </main>
+  <footer>
+    <span>DOUZONE · MFG TECH COPILOT</span>
+    <span>데이터 출처: AI 허브(aihub.or.kr) 데이터셋 설명서·활용가이드 — 원본 재배포 금지, 출처 표기</span>
+  </footer>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const state = { engine:null, modelId:null, busy:false, history:[] };
+
+function setState(t){ $('asstState').textContent = t; }
+function showErr(msg){ const e=$('asstErr'); e.style.display='block'; e.textContent = msg; }
+function hideErr(){ $('asstErr').style.display='none'; }
+
+// WebGPU 지원 확인
+if (!navigator.gpu) {
+  $('asstWarn').textContent = '❌ 이 브라우저는 WebGPU를 지원하지 않습니다. Chrome 또는 Edge 최신 버전으로 열어주세요.';
+  $('asstLoad').disabled = true;
+  setState('WebGPU 미지원');
+} else {
+  setState('WebGPU 준비됨 — 모델을 선택하고 로드하세요');
+}
+
+$('asstLoad').addEventListener('click', async () => {
+  if (state.busy) return;
+  state.busy = true;
+  $('asstLoad').disabled = true;
+  hideErr();
+  $('asstProgress').style.display = 'block';
+  const modelId = $('asstModel').value;
+  setState('모델 로딩 중…');
+  try {
+    const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+    const cb = p => {
+      const pct = Math.round((p.progress || 0) * 100);
+      $('asstFill').style.width = pct + '%';
+      $('asstProgressText').textContent = pct + '% — ' + (p.text || '');
+    };
+    if (!state.engine) state.engine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: cb });
+    else await state.engine.reload(modelId, { initProgressCallback: cb });
+    state.modelId = modelId;
+    state.history = [{ role:'system', content:'당신은 제조 현장 기술지원 Copilot의 한국어 어시스턴트입니다. 제조·센서·AI 데이터 구성 관련 질문에 간결하고 정확하게 답합니다. 확실하지 않은 내용은 추측하지 말고 한계를 밝힙니다. 이 사이트의 기술문서 검색 결과가 아니라 일반 지식 기반 답변임을 필요시 안내합니다.' }];
+    $('asstGate').style.display = 'none';
+    $('asstProgress').style.display = 'none';
+    $('asstLog').hidden = false;
+    $('asstQuick').hidden = false;
+    $('asstForm').hidden = false;
+    $('asstTitle').textContent = '어시스턴트 — ' + modelId.replace('-q4f16_1-MLC','');
+    setState('실행 중 · 이 브라우저에서 추론');
+    $('asstInput').focus();
+  } catch (err) {
+    console.error(err);
+    showErr('모델 로드 실패: ' + (err?.message || err) +
+      '\n\n회사 네트워크에서 HuggingFace CDN이 차단된 경우 첫 다운로드가 실패할 수 있습니다.' +
+      '\n집 네트워크 등에서 1회 로드하면 이후 브라우저 캐시로 즉시 실행됩니다.');
+    setState('로드 실패');
+    $('asstLoad').disabled = false;
+  }
+  state.busy = false;
+});
+
+function bubble(role, text) {
+  const div = document.createElement('div');
+  div.className = 'asst-msg ' + (role === 'user' ? 'user' : 'bot');
+  div.textContent = text;
+  $('asstLog').appendChild(div);
+  $('asstLog').scrollTop = $('asstLog').scrollHeight;
+  return div;
+}
+
+function renderBot(el, text) {
+  el.textContent = '';
+  el.classList.remove('thinking');
+  const start = text.indexOf('<think');
+  const end = text.indexOf('</think');
+  if (start >= 0 && end > start) {
+    el.classList.add('thinking');
+    const think = text.slice(start + 6, end).replace(/^\s*>?/,'').trim();
+    const answer = text.slice(end + 8).trim();
+    const d = document.createElement('details');
+    const s = document.createElement('summary'); s.textContent = '생각 과정 (접기)';
+    const pre = document.createElement('pre'); pre.textContent = think;
+    d.append(s, pre);
+    const a = document.createElement('div'); a.textContent = answer || '…';
+    el.append(d, a);
+  } else {
+    el.textContent = text;
+  }
+  $('asstLog').scrollTop = $('asstLog').scrollHeight;
+}
+
+async function ask(q) {
+  if (state.busy || !q) return;
+  state.busy = true;
+  $('asstSend').disabled = true;
+  $('asstInput').value = '';
+  bubble('user', q);
+  state.history.push({ role:'user', content:q });
+  const botEl = bubble('bot', '…');
+  try {
+    const chunks = await state.engine.chat.completions.create({
+      messages: state.history, stream: true, temperature: 0.7,
+    });
+    let full = '';
+    for await (const c of chunks) {
+      full += c.choices?.[0]?.delta?.content || '';
+      renderBot(botEl, full);
+    }
+    state.history.push({ role:'assistant', content: full });
+  } catch (err) {
+    console.error(err);
+    botEl.textContent = '⚠️ 생성 중 오류: ' + (err?.message || err);
+  }
+  state.busy = false;
+  $('asstSend').disabled = false;
+  $('asstInput').focus();
+}
+
+$('asstForm').addEventListener('submit', e => { e.preventDefault(); ask($('asstInput').value.trim()); });
+document.querySelectorAll('.asst-quick button').forEach(b => b.addEventListener('click', () => ask(b.dataset.q)));
+</script>
+</body>
+</html>
